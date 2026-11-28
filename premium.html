@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Renueva30 Premium</title>
+<style>
+body{background:#f4f3eb;color:#304c3b;font:17px system-ui;margin:0;padding:20px}
+main{max-width:500px;margin:40px auto;background:white;padding:25px;border-radius:20px}
+button{background:#527862;color:white;border:0;border-radius:12px;padding:15px;width:100%;font:inherit}
+button:disabled{opacity:.5}
+a{color:#304c3b}
+</style>
+</head>
+<body>
+<main>
+<h1>Renueva30 Premium</h1>
+<p>Reclaim your home, restore your calm.</p>
+<h2>$19.99 USD</h2>
+<p>One-time payment. No subscription.</p>
+<button id="buy" disabled>Test Premium Checkout</button>
+<p>Test mode only. No real charges.</p>
+<p id="status" role="status">Checking account...</p>
+<p><a href="./account.html">Sign in / Manage Account</a></p>
+<p><a href="./index.html">Return to Renueva30</a></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const buy=document.getElementById('buy');
+const status=document.getElementById('status');
+const cloud=supabase.createClient(
+'https://emcmtywndilhjpmsxida.supabase.co',
+'sb_publishable_S-XQQA6IDC-8YAEf2K6i_A_J-mLre2N'
+);
+let busy=false;
+async function verify(){
+buy.disabled=true;
+try{
+const {data,error}=await cloud.auth.getUser();
+if(error||!data.user)throw Error();
+status.textContent='Account connected. Ready for test checkout.';
+buy.disabled=busy;
+}catch{
+status.textContent='Please sign in first.';
+}
+}
+buy.onclick=async()=>{
+if(busy)return;
+busy=true;
+buy.disabled=true;
+status.textContent='Connecting to Stripe...';
+try{
+const {data,error}=await cloud.auth.getSession();
+if(error||!data.session)throw Error('Please sign in first.');
+const token=data.session.access_token;
+const verified=await cloud.auth.getUser(token);
+if(verified.error||!verified.data.user)throw Error('Invalid session.');
+const response=await fetch(
+'https://emcmtywndilhjpmsxida.supabase.co/functions/v1/create-checkout',
+{
+method:'POST',
+headers:{
+'Authorization':'Bearer '+token,
+'apikey':'sb_publishable_S-XQQA6IDC-8YAEf2K6i_A_J-mLre2N',
+'Content-Type':'application/json'
+},
+body:'{}'
+});
+if(!response.ok)throw Error('Checkout error: '+response.status);
+const result=await response.json();
+const url=new URL(result.url);
+if(url.origin!=='https://checkout.stripe.com')throw Error('Invalid checkout URL.');
+const latest=await cloud.auth.getUser();
+if(latest.error||latest.data.user?.id!==verified.data.user.id)throw Error('Account changed.');
+window.location.assign(url.href);
+}catch(e){
+status.textContent=e.message;
+busy=false;
+buy.disabled=false;
+}
+};
+cloud.auth.onAuthStateChange(()=>{
+setTimeout(verify,0);
+});
+window.addEventListener('pageshow',()=>{
+busy=false;
+verify();
+});
+verify();
+</script>
+</body>
+</html>
