@@ -5,29 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Renueva30 Account</title>
 <style>
-body {
-  background: #f4f3eb;
-  color: #304c3b;
-  font: 17px system-ui;
-  padding: 24px;
-}
-main {
-  max-width: 420px;
-  margin: auto;
-}
-input, button {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 14px;
-  margin: 8px 0;
-  border: 1px solid #527862;
-  border-radius: 10px;
-  font: inherit;
-}
-button {
-  background: #527862;
-  color: white;
-}
+body{background:#f4f3eb;color:#304c3b;font:17px system-ui;padding:24px}
+main{max-width:420px;margin:auto}
+input,button{box-sizing:border-box;width:100%;padding:14px;margin:8px 0;border:1px solid #527862;border-radius:10px;font:inherit}
+button{background:#527862;color:white;cursor:pointer}
+button:disabled{opacity:.5}
+[hidden]{display:none!important}
+a{color:#304c3b}
 </style>
 </head>
 <body>
@@ -35,52 +19,85 @@ button {
 <h1>Renueva30</h1>
 <p>Reclaim your home, restore your calm.</p>
 <h2>My Account</h2>
-<input id="email" type="email" placeholder="Email">
+<div id="credentials">
+<label for="email">Email</label>
+<input id="email" type="email" autocomplete="email" placeholder="Email">
+<label for="password">Password</label>
 <input id="password" type="password" placeholder="Password">
-<button id="signup">Create Account</button>
-<button id="login">Sign In</button>
-<button id="logout">Sign Out</button>
+<button id="signup" disabled>Create Account</button>
+<button id="login" disabled>Sign In</button>
+</div>
+<button id="logout" hidden disabled>Sign Out</button>
 <p id="message" role="status">Connecting...</p>
 <a href="./">Return to Renueva30</a>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const el = id => document.getElementById(id);
-try {
-const db = supabase.createClient(
+const el=id=>document.getElementById(id);
+let busy=false;
+let user=null;
+function update(){
+el('credentials').hidden=!!user;
+el('logout').hidden=!user;
+el('signup').disabled=busy||!!user;
+el('login').disabled=busy||!!user;
+el('logout').disabled=busy||!user;
+}
+async function init(){
+try{
+const db=supabase.createClient(
 'https://emcmtywndilhjpmsxida.supabase.co',
 'sb_publishable_S-XQQA6IDC-8YAEf2K6i_A_J-mLre2N'
 );
-const credentials = () => ({
-email: el('email').value.trim(),
-password: el('password').value
+const credentials=()=>({
+email:el('email').value.trim(),
+password:el('password').value
 });
-el('message').textContent = 'Ready';
-el('signup').onclick = async () => {
-const {error} = await db.auth.signUp({
-...credentials(),
-options: {
-emailRedirectTo: 'https://escobr066.github.io/Renueva30/'
-}
+const {data,error}=await db.auth.getSession();
+if(error)throw error;
+user=data.session?.user||null;
+el('message').textContent=user?'Account connected.':'Ready';
+update();
+db.auth.onAuthStateChange((event,session)=>{
+user=session?.user||null;
+update();
 });
-el('message').textContent = error ?
-error.message : 'Check your email to confirm your account.';
-el('password').value = '';
-};
-el('login').onclick = async () => {
-const {error} = await db.auth.signInWithPassword(credentials());
-el('message').textContent = error ?
-error.message : 'Signed in successfully.';
-el('password').value = '';
-};
-el('logout').onclick = async () => {
-const {error} = await db.auth.signOut();
-el('message').textContent = error ?
-error.message : 'Signed out.';
-};
-} catch(error) {
-el('message').textContent = 'Connection error: ' + error.message;
+async function run(action){
+if(busy)return;
+busy=true;
+update();
+try{await action();}
+catch(e){el('message').textContent=e.message;}
+finally{el('password').value='';busy=false;update();}
 }
+el('signup').onclick=()=>run(async()=>{
+const c=credentials();
+if(!c.email||c.password.length<8)throw new Error('Enter your email and a password of at least 8 characters.');
+const {data,error}=await db.auth.signUp({
+...c,
+options:{emailRedirectTo:'https://escobr066.github.io/Renueva30/'}
+});
+if(error)throw error;
+user=data.session?.user||null;
+el('message').textContent=user?'Account connected.':'Check your email to confirm your account.';
+});
+el('login').onclick=()=>run(async()=>{
+const {data,error}=await db.auth.signInWithPassword(credentials());
+if(error)throw error;
+user=data.user;
+el('message').textContent='Signed in successfully.';
+el('email').value='';
+});
+el('logout').onclick=()=>run(async()=>{
+const {error}=await db.auth.signOut({scope:'local'});
+if(error)throw error;
+user=null;
+el('email').value='';
+el('message').textContent='Signed out successfully.';
+});
+}catch(e){el('message').textContent='Connection error: '+e.message;}
+}
+init();
 </script>
 </body>
 </html>
