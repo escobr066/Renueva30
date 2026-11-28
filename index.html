@@ -11,3 +11,58 @@ const qs=[['Overall condition','Everyday clutter','Moderate clutter','Extreme cl
 'Identify hazards and choose one small safe area|Remove only light items from an accessible path|Keep a safe entryway clear|Collect only identifiable safe household trash|Reclaim a small accessible kitchen section|Wash a few utensils if the sink is safe|Continue in small batches|Clear a small food preparation surface|Review accessible food without entering unsafe areas|Keep reclaimed areas clear|Reclaim a safe path to the bathroom|Clear access to sink and toilet if safe|Identify moisture problems and seek help if needed|Gather essential hygiene items|Reclaim a safe path to the bed|Remove manageable items from the bed|Sort a small amount of clothing|Store essential clothes|Reclaim one accessible chair|Organize one section of a table|Sort a few items from one category|Protect accessible documents|Review one stable box|Review a few duplicates without pressure|Prepare voluntary donations with support|Choose a small area that improves daily life|Review paths and essential spaces|Clean only uncontaminated surfaces|Set a brief sustainable routine|Record functional spaces and next goals'].map(x=>x.split('|'));
 let currentKey='';function renderExtras(k){if(currentKey===k)return;currentKey=k;let j=state.journal[k]||{};$('mood').value=j.mood||'';$('note').value=j.note||'';$('noteStatus').textContent='';$('photos').replaceChildren();for(const kind of ['Before','After']){let l=document.createElement('label');l.textContent=kind;let input=document.createElement('input');input.type='file';input.accept='image/*';let img=document.createElement('img');img.className='photo';img.alt=kind;let key='renueva30photo-'+k+'-'+kind;try{img.src=localStorage.getItem(key)||'';img.hidden=!localStorage.getItem(key)}catch(e){img.hidden=true}input.onchange=()=>{let f=input.files[0];if(!f)return;let reader=new FileReader();reader.onload=()=>{let pic=new Image();pic.onload=()=>{let c=document.createElement('canvas'),ratio=Math.min(1,800/Math.max(pic.width,pic.height));c.width=Math.max(1,Math.round(pic.width*ratio));c.height=Math.max(1,Math.round(pic.height*ratio));c.getContext('2d').drawImage(pic,0,0,c.width,c.height);try{let data=c.toDataURL('image/jpeg',.65);localStorage.setItem(key,data);if(currentKey===k){img.src=data;img.hidden=false;$('photoStatus').textContent='Photo saved.'}}catch(e){$('photoStatus').textContent='Storage is full or unavailable.'}};pic.onerror=()=>{$('photoStatus').textContent='Could not open this image.'};pic.src=reader.result};reader.readAsDataURL(f)};let del=document.createElement('button');del.textContent='Delete Photo';del.onclick=()=>{try{localStorage.removeItem(key);img.removeAttribute('src');img.hidden=true;input.value=''}catch(e){$('photoStatus').textContent='Could not delete.'}};l.append(input);$('photos').append(l,img,del)}}$('saveNote').onclick=()=>{state.journal[currentKey]={mood:$('mood').value,note:$('note').value};try{localStorage.setItem('renueva30v02',JSON.stringify(state));$('noteStatus').textContent='Journal saved.'}catch(e){$('noteStatus').textContent='Could not save.'}};
 setInterval(tick,250);render();</script></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function(){
+const panel = document.createElement('section');
+panel.innerHTML = '<h2>My Account</h2><p id="cloudStatus">Checking account...</p><p><a href="./account.html">Manage My Account</a></p><button id="cloudSave" disabled>Save to Cloud</button> <button id="cloudLoad" disabled>Restore Progress</button><p><small>Photos remain on this device.</small></p>';
+document.querySelector('main').insertBefore(panel,document.getElementById('assessment'));
+const status=document.getElementById('cloudStatus');
+const saveBtn=document.getElementById('cloudSave');
+const loadBtn=document.getElementById('cloudLoad');
+try{
+const cloud=supabase.createClient('https://emcmtywndilhjpmsxida.supabase.co','sb_publishable_S-XQQA6IDC-8YAEf2K6i_A_J-mLre2N');
+async function getUser(){
+const {data,error}=await cloud.auth.getUser();
+if(error||!data.user)throw new Error('Please sign in first.');
+return data.user;
+}
+async function refreshAccount(){
+try{
+await getUser();
+status.textContent='Account connected.';
+saveBtn.disabled=false;
+loadBtn.disabled=false;
+}catch(e){
+status.textContent='Please sign in.';
+saveBtn.disabled=true;
+loadBtn.disabled=true;
+}
+}
+async function run(action){
+saveBtn.disabled=true;
+loadBtn.disabled=true;
+try{await action(await getUser());}
+catch(e){status.textContent=e.message;}
+finally{saveBtn.disabled=false;loadBtn.disabled=false;}
+}
+saveBtn.onclick=()=>run(async user=>{
+if(!confirm('Save this device progress to your account? This replaces your previous cloud backup.'))return;
+const {error}=await cloud.from('user_progress').upsert({user_id:user.id,progress:JSON.parse(JSON.stringify(state)),updated_at:new Date().toISOString()},{onConflict:'user_id'});
+if(error)throw error;
+status.textContent='Progress saved to cloud.';
+});
+loadBtn.onclick=()=>run(async user=>{
+const {data,error}=await cloud.from('user_progress').select('progress').eq('user_id',user.id).maybeSingle();
+if(error)throw error;
+if(!data){status.textContent='No saved progress yet.';return;}
+const p=data.progress;
+if(!p||!Number.isInteger(p.level)||p.level<0||p.level>3||!Number.isInteger(p.day)||p.day<0||p.day>29||![30,60,90,120].includes(p.duration))throw new Error('Invalid backup.');
+if(!confirm('Replace local progress with your cloud backup?'))return;
+localStorage.setItem('renueva30v02',JSON.stringify(p));
+location.reload();
+});
+refreshAccount();
+}catch(e){status.textContent='Connection error: '+e.message;}
+})();
+</script>
