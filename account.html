@@ -1,1 +1,86 @@
-
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Renueva30 Account</title>
+<style>
+body {
+  background: #f4f3eb;
+  color: #304c3b;
+  font: 17px system-ui;
+  padding: 24px;
+}
+main {
+  max-width: 420px;
+  margin: auto;
+}
+input, button {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px;
+  margin: 8px 0;
+  border: 1px solid #527862;
+  border-radius: 10px;
+  font: inherit;
+}
+button {
+  background: #527862;
+  color: white;
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Renueva30</h1>
+<p>Reclaim your home, restore your calm.</p>
+<h2>My Account</h2>
+<input id="email" type="email" placeholder="Email">
+<input id="password" type="password" placeholder="Password">
+<button id="signup">Create Account</button>
+<button id="login">Sign In</button>
+<button id="logout">Sign Out</button>
+<p id="message" role="status">Connecting...</p>
+<a href="./">Return to Renueva30</a>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const el = id => document.getElementById(id);
+try {
+const db = supabase.createClient(
+'https://emcmtywndilhjpmsxida.supabase.co',
+'sb_publishable_S-XQQA6IDC-8YAEf2K6i_A_J-mLre2N'
+);
+const credentials = () => ({
+email: el('email').value.trim(),
+password: el('password').value
+});
+el('message').textContent = 'Ready';
+el('signup').onclick = async () => {
+const {error} = await db.auth.signUp({
+...credentials(),
+options: {
+emailRedirectTo: 'https://escobr066.github.io/Renueva30/'
+}
+});
+el('message').textContent = error ?
+error.message : 'Check your email to confirm your account.';
+el('password').value = '';
+};
+el('login').onclick = async () => {
+const {error} = await db.auth.signInWithPassword(credentials());
+el('message').textContent = error ?
+error.message : 'Signed in successfully.';
+el('password').value = '';
+};
+el('logout').onclick = async () => {
+const {error} = await db.auth.signOut();
+el('message').textContent = error ?
+error.message : 'Signed out.';
+};
+} catch(error) {
+el('message').textContent = 'Connection error: ' + error.message;
+}
+</script>
+</body>
+</html>
